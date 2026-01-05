@@ -1,0 +1,47 @@
+{
+  "name": "Replit - Telegram Audiobook Bot",
+  "nodes": [
+    {
+      "parameters": { "updates": ["message"] },
+      "id": "tg_trig", "name": "Telegram Trigger", "type": "n8n-nodes-base.telegramTrigger", "typeVersion": 1.1, "position": [0, 0]
+    },
+    {
+      "parameters": { "resource": "file", "operation": "download", "fileId": "={{ $json.message?.document?.file_id }}" },
+      "id": "tg_dl", "name": "Download Book", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [250, 0]
+    },
+    {
+      "parameters": { "operation": "pdf", "binaryPropertyName": "data" },
+      "id": "ext", "name": "Extract Text", "type": "n8n-nodes-base.extractFromFile", "typeVersion": 1, "position": [500, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const t = $input.first().json.text || '';\nconst chunks = [];\nfor (let i = 0; i < t.length; i += 4000) {\n  chunks.push({ json: { text: t.substring(i, i + 4000), chunk_id: Math.floor(i/4000) } });\n}\nreturn chunks;"
+      },
+      "id": "chunk", "name": "Chunker", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [700, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5050/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"text\": {{ JSON.stringify($json.text) }}, \"voice\": \"uk-UA-PolinaNeural\" }",
+        "responseFormat": "file"
+      },
+      "id": "tts", "name": "TTS Part", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [950, 0]
+    },
+    {
+      "parameters": {
+        "command": "ffmpeg -y -i {{ $binary.data.id }} -c copy final_book.mp3"
+      },
+      "id": "stitch", "name": "Stitch Book", "type": "n8n-nodes-base.executeCommand", "typeVersion": 1, "position": [1200, 0]
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": { "main": [[{ "node": "Download Book", "type": "main", "index": 0 }]] },
+    "Download Book": { "main": [[{ "node": "Extract Text", "type": "main", "index": 0 }]] },
+    "Extract Text": { "main": [[{ "node": "Chunker", "type": "main", "index": 0 }]] },
+    "Chunker": { "main": [[{ "node": "TTS Part", "type": "main", "index": 0 }]] },
+    "TTS Part": { "main": [[{ "node": "Stitch Book", "type": "main", "index": 0 }]] }
+  }
+}

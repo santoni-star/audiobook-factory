@@ -1,0 +1,5 @@
+run = "bash main.sh"
+entrypoint = "main.sh"
+
+[modules]
+modules = ["nodejs-18", "python3-10"]
